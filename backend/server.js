@@ -9,10 +9,12 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { openStore } from "./store.js";
+const hosted = Boolean(process.env.VERCEL);
+if (hosted && !process.env.MONGO_URI) throw Error("Set MONGO_URI in Vercel");
 const db = await openStore();
 const app = express();
-const live = process.env.NODE_ENV === "production" || !!process.env.RENDER;
-if (process.env.RENDER) app.set("trust proxy", 1);
+const live = hosted || process.env.NODE_ENV === "production" || !!process.env.RENDER;
+if (hosted || process.env.RENDER) app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
 const hash = (token) => createHash("sha256").update(token).digest("hex");
@@ -196,7 +198,7 @@ app.delete("/api/admin/products/:id", async (req, res) =>
   res.json(await db.edit("products", req.params.id, { active: false })),
 );
 app.use("/api", (req, res) => res.status(404).json({ error: "Unknown route" }));
-app.use(express.static("frontend/dist"));
+if (!hosted) app.use(express.static("frontend/dist"));
 app.use((err, req, res, next) => {
   if (err.code === 11000)
     return res.status(409).json({ error: "Already exists" });
@@ -204,6 +206,7 @@ app.use((err, req, res, next) => {
     .status(err.status || 500)
     .json({ error: err.status ? err.message : "Server error" });
 });
-app.listen(process.env.PORT || 5000, live ? "0.0.0.0" : "127.0.0.1", () =>
+export default app;
+if (!hosted) app.listen(process.env.PORT || 5000, live ? "0.0.0.0" : "127.0.0.1", () =>
   console.log("Orbit running on port", process.env.PORT || 5000),
 );
