@@ -20,7 +20,8 @@ const seed = prints.map((name, i) => ({
 }));
 export async function openStore() {
   if (process.env.MONGO_URI) {
-    const client = new MongoClient(process.env.MONGO_URI);
+    const client = new MongoClient(process.env.MONGO_URI.trim(), {serverSelectionTimeoutMS: 8000, maxPoolSize: 5});
+    try {
     await client.connect();
     const db = client.db("orbit");
     await db.collection("users").createIndex({ email: 1 }, { unique: true });
@@ -52,6 +53,10 @@ export async function openStore() {
           ),
       remove: (table, _id) => db.collection(table).deleteOne({ _id }),
     };
+    } catch(error) {
+      await client.close().catch(() => {});
+      throw error;
+    }
   }
   if (process.env.NODE_ENV === "production" || process.env.RENDER)
     throw Error("Set MONGO_URI before deploying");

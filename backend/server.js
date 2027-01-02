@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { openStore } from "./store.js";
 const hosted = Boolean(process.env.VERCEL);
 if (hosted && !process.env.MONGO_URI) throw Error("Set MONGO_URI in Vercel");
+export async function createApp() {
 const db = await openStore();
 const app = express();
 const live = hosted || process.env.NODE_ENV === "production" || !!process.env.RENDER;
@@ -206,7 +207,8 @@ app.use((err, req, res, next) => {
     .status(err.status || 500)
     .json({ error: err.status ? err.message : "Server error" });
 });
-export default app;
-if (!hosted) app.listen(process.env.PORT || 5000, live ? "0.0.0.0" : "127.0.0.1", () =>
+return app;
+}
+if (!hosted) createApp().then(app => app.listen(process.env.PORT || 5000, (process.env.NODE_ENV === "production" || process.env.RENDER) ? "0.0.0.0" : "127.0.0.1", () =>
   console.log("Orbit running on port", process.env.PORT || 5000),
-);
+)).catch(() => {console.error("Orbit startup failed. Check database settings."); process.exitCode = 1;});
