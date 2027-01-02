@@ -1,6 +1,28 @@
 import { MongoClient } from "mongodb";
 import fs from "node:fs";
 
+// Keep MongoDB credentials and proxy credentials separate.
+function proxyOptions() {
+  const raw = process.env.FIXIE_SOCKS_HOST?.trim();
+  if (!raw && !process.env.VERCEL && !process.env.VERCEL_ENV) return {};
+  try {
+    if (!raw) throw Error();
+    const url = new URL(raw.includes("://") ? raw : "socks5://" + raw);
+    if (!["socks5:", "socks5h:", "socks:"].includes(url.protocol)
+        || !url.hostname || !Number(url.port) || !url.username || !url.password)
+      throw Error();
+    return {
+      proxyHost: url.hostname,
+      proxyPort: Number(url.port),
+      proxyUsername: decodeURIComponent(url.username),
+      proxyPassword: decodeURIComponent(url.password),
+    };
+  } catch {
+    console.error("Orbit: FIXIE_CONFIG");
+    throw Error("Check FIXIE_SOCKS_HOST");
+  }
+}
+
 const prints = [
   "Solar Drift",
   "High Tide",
@@ -20,7 +42,12 @@ const seed = prints.map((name, i) => ({
 }));
 export async function openStore() {
   if (process.env.MONGO_URI) {
-    const client = new MongoClient(process.env.MONGO_URI.trim(), {serverSelectionTimeoutMS: 8000, maxPoolSize: 5});
+    const client = new MongoClient(process.env.MONGO_URI.trim(), {
+      ...proxyOptions(),
+      serverSelectionTimeoutMS: 15000,
+      maxPoolSize: 3,
+      minPoolSize: 0,
+    });
     try {
     await client.connect();
     const db = client.db("orbit");
