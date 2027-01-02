@@ -182,7 +182,8 @@ function App() {
           <div>
             <small>ORBIT STUDIO　 /　 PRINT SERIES 01</small>
             <h1>
-             Art for every
+         Art for every everyday.
+      
               <br />
               everyday<span>.</span>
             </h1>
